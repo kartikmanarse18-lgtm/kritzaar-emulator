@@ -14,6 +14,7 @@ import { mountHeader, mountFooter, shareButton } from '/js/shell.js';
 import { getConfig, getPref, setPref } from '/js/emulator-config.js';
 import { watchGamepads, mountChip, toast, padName } from '/js/gamepad-hud.js';
 import { icon, setIcon, iconLabel } from '/js/icons.js';
+import { isFav, toggleFav } from '/js/favs.js';
 mountHeader('web'); mountFooter();
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,11 @@ const PREF_KEY = 'web-preload'; // remembered answer: "bg" or "now"
   if (!g) { $('kzw-error').hidden = false; return; }
   $('kzw-layout').hidden = false;
   $('kzw-actions').prepend(shareButton(g.title));
+  const favBtn = el('button', { type: 'button', class: 'kz-btn kzw-fav' });
+  const paintFav = () => { const on = isFav(g.id); favBtn.classList.toggle('on', on); favBtn.setAttribute('aria-pressed', String(on)); iconLabel(favBtn, 'heart', on ? 'Saved' : 'Favorite'); };
+  favBtn.addEventListener('click', () => { toggleFav(g.id); paintFav(); });
+  paintFav();
+  $('kzw-actions').prepend(favBtn);
   const baseTitle = g.title + ' | KritZaar';
   document.title = baseTitle;
   $('kzw-title').textContent = g.title;

@@ -54,13 +54,16 @@ export function previewVideo(g) {
   return v;
 }
 
+/** True when a game has a preview clip. */
+export const hasPreview = (g) => !!((g.assets && g.preview) || g.video);
+
 /** Start/stop a preview inside `box` (a card or hero slide). Safe to call repeatedly. */
 export function attachPreview(box, g) {
   if (!((g.assets && g.preview) || g.video)) return { start() {}, stop() {} };
   let v = null;
   return {
-    start() {
-      if (v || !previewsAllowed()) return;
+    start(force) {
+      if (v || !(force === true || previewsAllowed())) return;
       v = previewVideo(g);
       box.querySelector('.kz-art').append(v);
       box.classList.add('is-loading');
@@ -155,6 +158,12 @@ export function mountHero(container, games) {
         el('a', { class: 'kz-btn kz-btn--primary kz-slide-play', href: g.href }, icon('play', 18), ' Play now')));
     const ctl = attachPreview(s, g);
     s.__ctl = ctl;
+    // People with reduced motion or data saver get a clear way to opt in to the clip.
+    if (hasPreview(g) && !previewsAllowed()) {
+      const watch = el('button', { type: 'button', class: 'kz-btn kz-slide-watch' }, icon('play', 14), ' Watch preview');
+      watch.addEventListener('click', () => { ctl.start(true); watch.hidden = true; });
+      s.querySelector('.kz-slide-cap').append(watch);
+    }
     const im = s.querySelector('.kz-art img');
     if (im && g.banner) im.addEventListener('error', () => { if (im.getAttribute('src') !== g.cover) im.src = g.cover; });
     s.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') ctl.start(); });
@@ -212,7 +221,12 @@ export function loadWebGames() {
 export function allowedEmbed(url, hosts) {
   try { const u = new URL(url); return u.protocol === 'https:' && hosts.includes(u.hostname); } catch { return false; }
 }
-export const webCardData = (g) => ({ id: g.id, title: g.title, tagline: g.description, genres: g.genres, cover: g.image, assets: false, preview: false, video: g.video || g.preview || null,
+/** A clip id (32 hex), a full https URL or a list of them becomes a list of video URLs; anything else is dropped. */
+export const clipUrls = (v) => {
+  const l = [].concat(v || []).map((x) => (/^[a-f0-9]{32}$/.test(x) ? 'https://static.playgama.com/p-video/' + x + '/orig_length_h320_6so.mp4' : x)).filter((x) => typeof x === 'string' && /^https:\/\//.test(x));
+  return l.length ? l : null;
+};
+export const webCardData = (g) => ({ id: g.id, title: g.title, tagline: g.description, genres: g.genres, cover: g.image, assets: false, preview: false, video: clipUrls(g.video || g.preview),
   href: '/play/index.html?g=' + encodeURIComponent(g.id), badge: 'Web game' });
 /** n games for a rail: same genre first, then a stable shuffle so the rails differ per game. */
 export function pickMore(list, n, key = '', genres = []) {

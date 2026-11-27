@@ -124,11 +124,16 @@ export async function mountArcadeHub(container, { pageSize = 24 } = {}) {
   return { games: all };
 }
 
-/** Hero slider: trending web games (feed order = trending). Falls back to Originals only if there are no web games. */
+/** Hero slider: KritZaar Originals that have a preview clip lead, then trending web games. */
 export async function pickFeatured(max = 6) {
   const all = await loadAllGames();
   const web = all.filter((g) => g.kind === 'web');
-  const pool = web.length ? web : all.filter((g) => g.kind === 'original');
+  const clips = all.filter((g) => g.kind === 'original' && g.assets && g.preview);
   const big = (u) => (typeof u === 'string' ? u.replace(/width=\d+/, 'width=1280') : u);
-  return pool.slice(0, max).map((g) => ({ ...g, kicker: web.length ? 'Trending now' : 'Featured', banner: g.kind === 'web' ? big(g.cover) : undefined }));
+  const pool = [
+    ...clips.slice(0, 2).map((g) => ({ ...g, kicker: 'KritZaar Original' })),
+    ...[...web.filter((g) => g.video), ...web.filter((g) => !g.video)].map((g) => ({ ...g, kicker: 'Trending now', banner: big(g.cover) })),
+  ];
+  if (!pool.length) return all.filter((g) => g.kind === 'original').slice(0, max).map((g) => ({ ...g, kicker: 'Featured' }));
+  return pool.slice(0, max);
 }

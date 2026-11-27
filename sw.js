@@ -20,7 +20,7 @@
  * game type then works offline. KritZaar Originals are small and are always precached.
  */
 
-const VERSION = 'v12';
+const VERSION = 'v14';
 const SHELL_CACHE = `kz-shell-${VERSION}`;
 const RUNTIME_CACHE = `kz-runtime-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 3000;

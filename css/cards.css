@@ -102,3 +102,9 @@ a.kz-ad-free:hover b{text-decoration:underline}
 /* ---- SVG icon polish ---- */
 .kz-hero-nav{display:grid;place-items:center}
 .kz-hero-pause{display:inline-flex;align-items:center;justify-content:center}
+
+/* Hero: slides without a clip get a slow zoom so the home screen still feels alive. */
+@keyframes kzkb{from{transform:scale(1)}to{transform:scale(1.08)}}
+.kz-slide.on:not(.is-previewing) .kz-art img{animation:kzkb 12s ease-out both}
+.kz-slide-watch{margin-left:8px;background:rgba(8,9,21,.6);color:#fff;border:1px solid rgba(255,255,255,.35)}
+@media (prefers-reduced-motion:reduce){.kz-slide.on:not(.is-previewing) .kz-art img{animation:none}}

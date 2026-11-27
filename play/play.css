@@ -90,3 +90,9 @@ body.kzw-is-fs{overflow:hidden}
    every frame), and no page animations or transitions. */
 body.kzw-playing .kz-hd,body.kzw-playing .kz-bnav{backdrop-filter:none;-webkit-backdrop-filter:none;background:#0b0c1a}
 body.kzw-playing *:not(iframe),body.kzw-playing *::before,body.kzw-playing *::after{animation:none!important;transition:none!important}
+
+/* Toolbar under the game: Favorite, Share, Reload, then Fullscreen as the clear main action on the right. */
+.kzw-actions{flex-wrap:wrap;justify-content:flex-end}
+#kzw-full{background:#7c5cff;border-color:#7c5cff;color:#fff}
+.kzw-fav.on{color:#ff5c8a;border-color:#ff5c8a}
+.kzw-fav.on svg{fill:currentColor}
