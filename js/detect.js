@@ -114,7 +114,7 @@ export async function detectFormat(files) {
     const file = await prepareDroppedFiles(list);
     return { ok: true, platform: 'dos', engine: 'jsdos', core: null, confidence: file === list[0] ? 'medium' : 'high', reasons: ['DOS program or disk image'], problem: null, file, label: 'DOS' };
   } catch (e) {
-    if (e.code === 'WINDOWS_EXE') return unsupported('windows', 'this is a Windows program and the player runs DOS games only. Look for the DOS version');
+    if (e.code === 'WINDOWS_EXE') return problem('UNSUPPORTED_PLATFORM', e.message, { recognized: 'windows', reasons: ['Windows program header'] });
     return problem('UNKNOWN_FORMAT', e.message || 'KritZaar could not tell what kind of game this is.', { reasons: ['no known game format found'] });
   }
 }

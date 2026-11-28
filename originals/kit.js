@@ -10,8 +10,10 @@ export function createKit(root, { width, height }) {
   const held = new Set(), pressed = new Set();
   const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Space: 'action', Enter: 'action', KeyZ: 'action', KeyX: 'action', Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5', Digit6: '6', KeyR: 'restart', KeyN: 'next' };
-  const kd = (e) => { const a = KEYMAP[e.code]; if (!a) return; e.preventDefault(); if (!held.has(a)) pressed.add(a); held.add(a); };
-  const ku = (e) => { const a = KEYMAP[e.code]; if (a) { e.preventDefault(); held.delete(a); } };
+  // Keys aimed at page controls (buttons, links, fields, dialogs) belong to the page, not the game.
+  const forPage = (e) => e.target !== canvas && !!(e.target instanceof Element && e.target.closest('button,a[href],input,select,textarea,summary,dialog,[role="button"]') && !e.target.closest('.kz-tc'));
+  const kd = (e) => { const a = KEYMAP[e.code]; if (!a || forPage(e)) return; e.preventDefault(); if (!held.has(a)) pressed.add(a); held.add(a); };
+  const ku = (e) => { const a = KEYMAP[e.code]; if (a) { if (!forPage(e)) e.preventDefault(); held.delete(a); } };
   window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
 
   const pointer = { x: width / 2, y: height / 2, down: false, tapped: false, inside: false };

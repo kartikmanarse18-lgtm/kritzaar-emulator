@@ -15,6 +15,7 @@ import { getConfig, getPref, setPref } from '/js/emulator-config.js';
 import { watchGamepads, mountChip, toast, padName } from '/js/gamepad-hud.js';
 import { icon, setIcon, iconLabel } from '/js/icons.js';
 import { isFav, toggleFav } from '/js/favs.js';
+import { recordPlay } from '/js/passport.js';
 mountHeader('web'); mountFooter();
 
 const $ = (id) => document.getElementById(id);
@@ -92,7 +93,7 @@ const PREF_KEY = 'web-preload'; // remembered answer: "bg" or "now"
     // A page only receives controller input while it has focus, so hand focus to the game when a pad appears.
     if (p && phase === 'live' && frame && document.activeElement !== frame) { try { frame.focus(); } catch { /* optional */ } }
   });
-  const makeFrame = () => el('iframe', { src: g.url, title: g.title, allow: 'fullscreen; gamepad; autoplay; accelerometer; gyroscope; clipboard-write; encrypted-media; web-share',
+  const makeFrame = () => el('iframe', { src: g.url, title: g.title, allow: 'fullscreen; gamepad; autoplay; accelerometer; gyroscope; encrypted-media; web-share',
     allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin', sandbox: 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-presentation' });
   const secs = () => Math.max(0, Math.round((Date.now() - t0) / 1000));
 
@@ -107,6 +108,7 @@ const PREF_KEY = 'web-preload'; // remembered answer: "bg" or "now"
 
   function showLive() {
     phase = 'live';
+    recordPlay(g.id, g.genres);
     clearInterval(ticker);
     loadbar.hidden = true;
     showControls();

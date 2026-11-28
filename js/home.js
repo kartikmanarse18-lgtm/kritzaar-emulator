@@ -3,6 +3,7 @@ import { loadAllGames, pickFeatured } from '/js/arcade.js';
 import { mountHero, gameCard } from '/js/cards.js';
 import { mountHeader, mountFooter, mountSidebar, rail, skeletonRails } from '/js/shell.js';
 import { favList } from '/js/favs.js';
+import { mountDiscover } from '/js/discover.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (v != null && v !== false) n.setAttribute(k, v); } n.append(...kids); return n; };
 const pretty = (s) => String(s).replace(/-/g, ' ');
@@ -25,7 +26,9 @@ pickFeatured(5).then((l) => mountHero(heroEl, l)).catch(() => { heroEl.hidden = 
   const top = [...PREFERRED.filter((x) => tally.get(x) >= 4), ...common.filter((x) => !PREFERRED.includes(x) && !['mobile', 'girls', 'boys', 'popular', '3d', 'funny', 'color'].includes(x))].slice(0, 16);
   const cats = el('nav', { class: 'kz-cats', 'aria-label': 'Categories' });
   for (const x of top) cats.append(el('a', { href: '/games/?genre=' + encodeURIComponent(x), class: 'kz-cat', style: '--h:' + hueOf(x) }, el('b', { text: pretty(x) }), el('small', { text: tally.get(x) + ' games' })));
-  skel.remove(); root.append(cats);
+  skel.remove();
+  const discover = el('div'); root.append(discover, cats);
+  mountDiscover(discover, all);
   const favHost = el('div'); root.append(favHost);
   const drawFavs = () => { const l = favList().map((id) => all.find((g) => g.id === id)).filter(Boolean); favHost.replaceChildren(); if (l.length) favHost.append(rail('My favorites', l.map(gameCard))); };
   drawFavs(); document.addEventListener('kz-favs', drawFavs);

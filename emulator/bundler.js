@@ -1,6 +1,7 @@
 // KritZaar bundler: inspects dropped archives and builds a js-dos bundle.
 // Runs entirely in the browser. File contents never leave the device.
 import { unzipSync, zipSync } from './vendor/fflate/fflate.js';
+import { analyzeExe, windowsReason } from '/js/analyze.js';
 
 const MAX_UNPACKED_BYTES = 1.5 * 1024 * 1024 * 1024; // guard against zip bombs
 const EXE_RE = /\.(exe|com|bat)$/i;
@@ -103,7 +104,7 @@ export async function verifyRunnable(file, exe) {
     let files;
     try { files = unzipSync(bytes, { filter: (info) => info.name === wanted }); } catch { return; }
     const data = files[wanted];
-    if (data && windowsKind(data.subarray(0, Math.min(data.length, 1 << 16)))) throw fail('WINDOWS_EXE', WINDOWS_MESSAGE);
+    if (data && windowsKind(data.subarray(0, 1 << 16))) throw fail('WINDOWS_EXE', windowsReason(analyzeExe(data.subarray(0, 1 << 16))));
   }
 }
 
@@ -112,7 +113,7 @@ function noise(name) {
 }
 
 // Only simple, whitelisted values reach the generated dosbox.conf.
-function buildConf(exe, config = {}, size = 0) {
+function buildConf(exe, config = {}, size = 0, discs = []) {
   if (/[\r\n\0"]/.test(exe)) throw fail('BAD_ARCHIVE', 'The program name contains characters that cannot be used.');
   const parts = exe.split('/');
   const prog = parts.pop();
@@ -127,6 +128,16 @@ function buildConf(exe, config = {}, size = 0) {
     '[sblaster]', 'sbtype=sb16', 'sbbase=220', 'irq=7', 'dma=1', 'hdma=5',
     '[autoexec]', '@echo off', 'mount c .', 'c:',
   ];
+  // Disc images that ship with a game stay available as D:, which many installed games expect.
+  const disc = discs.find((d) => !/[\r\n"]/.test(d));
+  if (disc && !IMG_RE.test(prog)) lines.push(`imgmount d "${disc}" -t iso`);
+  if (config.vpc) {
+    if (dir) lines.push(`cd ${dir}`);
+    lines.push('@echo KritZaar virtual PC. Type DIR to list files, then run the installer (for example INSTALL).');
+    if (disc) lines.push('@echo The game disc is drive D:');
+    lines.push('@echo When it has finished, press the "Keep installed files" button.');
+    return lines.join('\n') + '\n';
+  }
   if (dir) lines.push(`cd ${dir}`);
   if (IMG_RE.test(prog)) {
     const floppy = /\.(img|ima)$/i.test(prog) && size > 0 && size <= FLOPPY_MAX;
@@ -147,9 +158,10 @@ export async function buildBundle(file, { exe, config } = {}) {
   if (raw.some((e) => e.name.replace(/\\/g, '/').toLowerCase() === '.jsdos/dosbox.conf')) {
     return new Blob([bytes], { type: 'application/zip' });
   }
-  if (!exe) throw fail('NO_EXECUTABLE', 'No program was chosen to start.');
+  const vpc = !!(config && config.vpc);
+  if (!exe && !vpc) throw fail('NO_EXECUTABLE', 'No program was chosen to start.');
   const { list } = normalise(raw);
-  if (!list.some((e) => e.name === exe)) throw fail('NO_EXECUTABLE', 'The chosen program is not in this archive.');
+  if (!vpc && !list.some((e) => e.name === exe)) throw fail('NO_EXECUTABLE', 'The chosen program is not in this archive.');
   const keep = new Map(list.map((e) => [e.original, e.name]));
   let files;
   try {
@@ -158,10 +170,31 @@ export async function buildBundle(file, { exe, config } = {}) {
     throw fail('BAD_ARCHIVE', 'This archive could not be unpacked. Download it again from the official page.');
   }
   const chosen = list.find((e) => e.name === exe);
-  if (chosen && EXE_RE.test(exe) && files[chosen.original] && windowsKind(files[chosen.original].subarray(0, 1 << 16))) throw fail('WINDOWS_EXE', WINDOWS_MESSAGE);
+  if (chosen && EXE_RE.test(exe) && files[chosen.original] && windowsKind(files[chosen.original].subarray(0, 1 << 16))) throw fail('WINDOWS_EXE', windowsReason(analyzeExe(files[chosen.original].subarray(0, 1 << 16))));
   const out = {};
   for (const [orig, data] of Object.entries(files)) out[keep.get(orig)] = [data, { level: 0 }];
-  out['.jsdos/dosbox.conf'] = [new TextEncoder().encode(buildConf(exe, config, (list.find((e) => e.name === exe) || {}).size)), { level: 0 }];
+  const discs = list.map((e) => e.name).filter((n) => /\.iso$/i.test(n));
+  out['.jsdos/dosbox.conf'] = [new TextEncoder().encode(buildConf(vpc ? 'prompt' : exe, config, (list.find((e) => e.name === exe) || {}).size, discs)), { level: 0 }];
+  return new Blob([zipSync(out)], { type: 'application/zip' });
+}
+
+// True when a zip holds only installers, setup tools or disc images: it has to be installed first.
+export function needsInstall(executables) {
+  const real = executables.filter((x) => !IMG_RE.test(x) && !noise(x));
+  return !real.length && executables.some((x) => IMG_RE.test(x) || /(^|\/)(install|setup)[^/]*$/i.test(x));
+}
+
+// Merges what the virtual PC changed into the game. Returns null when nothing new was written.
+export async function mergeInstalled(bundleBlob, changeBytes) {
+  const files = unzipSync(new Uint8Array(await bundleBlob.arrayBuffer()));
+  let changed = 0;
+  for (const [name, data] of Object.entries(unzipSync(changeBytes))) {
+    if (name.startsWith('.jsdos/') || name.endsWith('/') || name.split('/').includes('..')) continue;
+    files[name] = data; changed++;
+  }
+  if (!changed) return null;
+  const out = {};
+  for (const [name, data] of Object.entries(files)) if (!name.startsWith('.jsdos/') && !name.endsWith('/')) out[name] = [data, { level: 0 }];
   return new Blob([zipSync(out)], { type: 'application/zip' });
 }
 

@@ -1,7 +1,7 @@
 // KritZaar player: runs a game stored in this browser with js-dos (DOSBox).
 // Game data comes from IndexedDB only. Nothing is uploaded. Text is set with textContent.
 import * as storage from '/js/storage.js';
-import { inspectArchive, buildBundle, applyState, verifyRunnable, WINDOWS_MESSAGE } from '/emulator/bundler.js';
+import { inspectArchive, buildBundle, applyState, verifyRunnable, needsInstall, mergeInstalled, WINDOWS_MESSAGE } from '/emulator/bundler.js';
 import { detectFormat } from '/js/detect.js';
 import { shareButton } from '/js/shell.js';
 import { PLATFORMS, ENGINES, ALL_EXTS, platformLabel } from '/js/engines.js';
@@ -13,6 +13,7 @@ import { mountSlot, mountContact } from '/js/ads.js';
 import { getConfig, DEFAULTS } from '/js/emulator-config.js';
 import { watchGamepads, mountChip, padName } from '/js/gamepad-hud.js';
 import { icon, setIcon } from '/js/icons.js';
+import { recordPlay } from '/js/passport.js';
 
 const VENDOR = '/emulator/vendor/';
 let CFG = DEFAULTS; // replaced by /data/emulator-config.json as soon as it loads (see init)
@@ -37,6 +38,8 @@ const ID_RE = /^[a-z0-9-]{1,80}$/;
 const S = { id: null, record: null, entry: null, blob: null, bundle: null, dos: null, ci: null, handle: null, detection: null, lastError: null, paused: false, started: false, exiting: false, gen: 0 };
 const listeners = {};
 
+listeners.started = [() => recordPlay(S.id, S.entry && S.entry.genres)];
+
 // ---- tiny helpers -------------------------------------------------------
 function emit(name, data) { (listeners[name] || []).slice().forEach((cb) => { try { cb(data); } catch (e) { console.error(e); } }); }
 function fail(code, message) { const e = new Error(message); e.code = code; return e; }
@@ -59,7 +62,7 @@ const MESSAGES = {
   ENGINE_FAILED: 'The engine for this game could not start. Try again, or report the problem.',
   NO_SAVE_STATES: 'This kind of game keeps its own saves. Use the game\'s own save option.',
 };
-const OWN_MESSAGE = new Set(['BAD_ARCHIVE', 'NO_EXECUTABLE', 'UNSUPPORTED_PLATFORM', 'UNSUPPORTED_FORMAT', 'UNKNOWN_FORMAT', 'WRONG_PLATFORM', 'NO_SAVE_STATES', 'ENGINE_FAILED']);
+const OWN_MESSAGE = new Set(['WINDOWS_EXE', 'BAD_ARCHIVE', 'NO_EXECUTABLE', 'UNSUPPORTED_PLATFORM', 'UNSUPPORTED_FORMAT', 'UNKNOWN_FORMAT', 'WRONG_PLATFORM', 'NO_SAVE_STATES', 'ENGINE_FAILED']);
 function friendly(err) {
   if (err && OWN_MESSAGE.has(err.code) && err.message) return err.message;
   if (err && MESSAGES[err.code]) return MESSAGES[err.code];
@@ -266,9 +269,20 @@ async function onDropped(file, ctx = {}) {
       // Reject files we cannot run before anything is stored.
       const info = await inspectArchive(file, { exeHint: S.entry && S.entry.expectedFile && S.entry.expectedFile.exeHint });
       if (info.kind === 'zip') {
-        const exe = info.suggestedExe || (await pickExe(info.executables));
-        config = { ...config, exe };
-        await verifyRunnable(file, exe);
+        const choice = needsInstall(info.executables) ? VPC : info.suggestedExe || (await pickExe(info.executables, true));
+        if (choice === VPC) {
+          // Refuse early if every installer is a Windows program: the DOS prompt could not run any of them.
+          const programs = info.executables.filter((x) => /\.exe$/i.test(x));
+          if (programs.length && programs.length === info.executables.length) {
+            let bad = null, ok = false;
+            for (const x of programs) { try { await verifyRunnable(file, x); ok = true; break; } catch (e) { bad = e; } }
+            if (!ok) throw bad;
+          }
+          config = { ...config, vpc: true };
+        } else {
+          config = { ...config, exe: choice };
+          await verifyRunnable(file, choice);
+        }
       }
     } else if (d.core) config.core = d.core;
     S.record = await storage.saveGame(id, file, { title, platform: d.platform, sha256: sha, config, source: S.entry ? 'catalog' : 'custom' });
@@ -282,7 +296,8 @@ async function onDropped(file, ctx = {}) {
   }
 }
 
-function pickExe(executables) {
+const VPC = Symbol('virtual PC');
+function pickExe(executables, offerVpc = false) {
   return new Promise((resolve) => {
     const ul = $('kzp-picker-list'); ul.replaceChildren();
     executables.forEach((name) => {
@@ -290,19 +305,50 @@ function pickExe(executables) {
       b.addEventListener('click', () => resolve(name));
       ul.append(el('li', {}, el('span', { text: name }), b));
     });
+    if (offerVpc) {
+      const b = el('button', { type: 'button', class: 'kzp-btn', text: 'Open virtual PC' });
+      b.addEventListener('click', () => resolve(VPC));
+      ul.append(el('li', {}, el('span', { text: 'None of these: I need to install the game first' }), b));
+    }
     show('picker');
   });
 }
 
 // Chooses the program for a stored plain zip that has no remembered choice yet.
 async function ensureConfig(record, blob) {
-  if ((record.config && record.config.exe) || record.platform !== 'dos') return record.config || {};
+  if ((record.config && (record.config.exe || record.config.vpc)) || record.platform !== 'dos') return record.config || {};
   const info = await inspectArchive(blob, { exeHint: S.entry && S.entry.expectedFile && S.entry.expectedFile.exeHint });
   if (info.kind === 'jsdos') return record.config || {};
   const exe = info.suggestedExe || (await pickExe(info.executables));
   const config = { ...(record.config || {}), exe };
   await storage.updateGameConfig(record.id, config);
   return config;
+}
+
+// ---- virtual PC: keep what the installer wrote, then choose the program to play ------
+async function keepInstalled() {
+  const b = $('kzp-keep'), label = b.querySelector('.kzp-keep-l');
+  const say = (t) => { label.textContent = t; setTimeout(() => { label.textContent = 'Keep installed files'; }, 3500); };
+  if (!S.ci || b.disabled) return;
+  b.disabled = true; label.textContent = 'Saving…';
+  try {
+    const changes = await Promise.race([S.ci.persist(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 30000))]);
+    const blob = changes && changes.length ? await mergeInstalled(S.bundle, changes) : null;
+    if (!blob) return say('Nothing new installed yet');
+    const info = await inspectArchive(blob);
+    S.exiting = true;
+    await teardown();
+    const exe = await pickExe(info.executables);
+    const config = { ...S.record.config, vpc: false, exe };
+    await verifyRunnable(blob, exe);
+    S.record = await storage.saveGame(S.id, blob, { title: S.record.title, platform: 'dos', source: S.record.source, config });
+    S.blob = blob;
+    label.textContent = 'Keep installed files';
+    await startGame();
+  } catch (err) {
+    console.error(err);
+    if (S.ci) say('Could not save. Try again'); else showError(err);
+  } finally { b.disabled = false; }
 }
 
 // ---- emulator ------------------------------------------------------------------
@@ -329,6 +375,7 @@ async function startGame(stateBytes) {
     let bundle = await buildBundle(S.blob, { exe: config.exe, config });
     if (stateBytes) bundle = await applyState(bundle, stateBytes);
     S.bundle = bundle;
+    $('kzp-keep').hidden = !config.vpc;
     setProgress('Loading the emulator…', 65);
     await loadVendor();
     setProgress('Starting…', 90);
@@ -342,6 +389,7 @@ async function startGame(stateBytes) {
 async function startEngine(stateBytes) {
   const rec = S.record, plat = PLATFORMS[rec.platform];
   if (!plat) throw Object.assign(new Error('KritZaar does not know the platform "' + rec.platform + '".'), { code: 'UNSUPPORTED_PLATFORM' });
+  $('kzp-keep').hidden = true;
   setProgress('Loading ' + ENGINES[plat.engine].name + '…', 45);
   await teardown();
   let mod;
@@ -355,7 +403,7 @@ async function startEngine(stateBytes) {
   const id = S.id;
   try {
     S.handle = await mod.start({
-      root, blob: S.blob, platform: rec.platform, core: (rec.config && rec.config.core) || plat.core, id, entry: S.entry, config: rec.config || {},
+      root, blob: S.blob, platform: rec.platform, core: plat.core, id, entry: S.entry, config: rec.config || {},
       batteryBytes: battery,
       onBattery: (bytes) => { storage.saveState(id, 2, bytes).catch((e) => console.warn('automatic save failed', e)); },
     });
@@ -804,6 +852,7 @@ $('kzp-pause').addEventListener('click', () => (S.paused ? window.KZPlayer.resum
 $('kzp-resume').addEventListener('click', () => window.KZPlayer.resume());
 $('kzp-full').addEventListener('click', toggleFullscreen);
 $('kzp-exit').addEventListener('click', exitToLibrary);
+$('kzp-keep').addEventListener('click', keepInstalled);
 $('kzp-home').addEventListener('click', exitToLibrary);
 $('kzp-tc-toggle').addEventListener('click', () => setTcOpen(!tcOpen));
 $('kzp-pad').addEventListener('click', () => openSheet());

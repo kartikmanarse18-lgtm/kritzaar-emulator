@@ -14,6 +14,7 @@ const DB_NAME = 'kritzaar-emulator';
 const DB_VERSION = 1;
 const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAGIC = 'KZBK1\n';
+const PLATFORM_NAMES = new Set(['native', 'dos', 'nes', 'gb', 'gbc', 'gba', 'flash']);
 const CODES = new Set(['QUOTA_EXCEEDED', 'NOT_FOUND', 'STORAGE_UNAVAILABLE', 'BAD_ARCHIVE', 'NO_EXECUTABLE', 'UNSUPPORTED_BROWSER', 'EMULATOR_CRASH', 'NETWORK']);
 
 /* ---------- errors ---------- */
@@ -437,6 +438,7 @@ export async function importBackup(blob) {
   if (!(blob instanceof Blob) || (await blob.slice(0, MAGIC.length).text()) !== MAGIC) throw bad();
   let off = MAGIC.length;
   const count = { games: 0, states: 0 };
+  const entries = []; // read and check everything first, so a damaged file changes nothing
   while (off < blob.size) {
     if (off + 4 > blob.size) throw bad();
     const hl = new DataView(await blob.slice(off, off + 4).arrayBuffer()).getUint32(0);
@@ -448,15 +450,23 @@ export async function importBackup(blob) {
     if (!h || !Number.isInteger(h.size) || h.size < 0 || off + h.size > blob.size) throw bad();
     const payload = blob.slice(off, off + h.size, 'application/octet-stream');
     off += h.size;
+    const isGame = h.type === 'game' && h.record && typeof h.record.id === 'string' && ID_RE.test(h.record.id);
+    const isState = h.type === 'state' && ID_RE.test(String(h.gameId)) && [1, 2, 3].includes(h.slot);
+    if (!isGame && !isState) throw bad();
+    entries.push({ h, payload });
+  }
 
-    if (h.type === 'game' && h.record && typeof h.record.id === 'string' && ID_RE.test(h.record.id)) {
+  for (const { h, payload } of entries) {
+    if (h.type === 'game') {
       const rec = cleanRecord({ ...h.record, size: h.size });
+      if (!PLATFORM_NAMES.has(rec.platform)) rec.platform = 'dos';
+      delete rec.config.core; // the player picks the core from the platform; never from a file
       await run(['games', 'blobs'], 'readwrite', async (tx) => {
         tx.objectStore('games').put(rec);
         tx.objectStore('blobs').put(payload, rec.id);
       });
       count.games++;
-    } else if (h.type === 'state' && ID_RE.test(String(h.gameId)) && [1, 2, 3].includes(h.slot)) {
+    } else {
       const bytes = new Uint8Array(await payload.arrayBuffer());
       const key = `${h.gameId}:${h.slot}`;
       await run(['games', 'blobs', 'states'], 'readwrite', async (tx) => {
@@ -465,8 +475,6 @@ export async function importBackup(blob) {
         tx.objectStore('blobs').put(bytes, `state:${key}`);
         count.states++;
       });
-    } else {
-      throw bad();
     }
   }
   notify('backup-imported', null);

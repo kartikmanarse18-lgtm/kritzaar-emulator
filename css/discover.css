@@ -1,0 +1,13 @@
+/* Home page discovery panel: Today's Pick, mood picker, Play Passport. */
+.kz-disc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:16px 0 24px}
+.kz-disc-card{display:flex;flex-direction:column;gap:8px;padding:16px;min-width:0;background:var(--kz-surface,#191a30);border:1px solid var(--kz-border,rgba(255,255,255,.14));border-radius:var(--kz-radius,14px)}
+.kz-disc-card h2{margin:0;font-size:1rem}
+.kz-disc-card p{margin:0}
+.kz-disc-big{font-size:1.35rem;font-weight:800;line-height:1.25}
+.kz-disc-muted{color:var(--kz-muted,#a5a3c2);font-size:.9rem}
+.kz-disc-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.kz-disc-card .kz-chip{min-height:44px}
+.kz-disc-result{display:inline-block;padding:10px 0;color:var(--kz-accent-text,#a994ff);font-weight:700;font-size:1rem}
+.kz-disc-stamps{display:flex;flex-wrap:wrap;gap:6px;margin:auto 0 0;padding:0;list-style:none;font-size:.8rem}
+.kz-disc-stamps li{padding:4px 8px;border:1px dashed var(--kz-border,rgba(255,255,255,.14));border-radius:999px;color:var(--kz-muted,#a5a3c2)}
+.kz-disc-stamps li.on{border-style:solid;border-color:var(--kz-accent,#7c5cff);color:var(--kz-text,#f1f0fa)}

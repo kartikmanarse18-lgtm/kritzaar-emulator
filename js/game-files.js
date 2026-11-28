@@ -7,6 +7,7 @@
 // Runs entirely in the browser; nothing is uploaded.
 import { zipSync } from '../emulator/vendor/fflate/fflate.js';
 import { windowsKind, WINDOWS_MESSAGE } from '../emulator/bundler.js';
+import { analyzeExe, windowsReason } from './analyze.js';
 
 export const RUN_EXT = ['.exe', '.com', '.bat'];
 export const IMAGE_EXT = ['.iso', '.img', '.ima'];
@@ -25,8 +26,8 @@ async function headerCheck(file) {
   if (head.length < 0x40 || head[0] !== 0x4d || head[1] !== 0x5a) return;
   const off = head[0x3c] | (head[0x3d] << 8) | (head[0x3e] << 16) | (head[0x3f] << 24 >>> 0);
   if (off <= 0 || off + 4 > file.size) return;
-  const probe = new Uint8Array(await file.slice(0, off + 4).arrayBuffer());
-  if (windowsKind(probe)) throw err(WINDOWS_MESSAGE, 'WINDOWS_EXE');
+  const probe = new Uint8Array(await file.slice(0, Math.max(off + 6, 1 << 16)).arrayBuffer());
+  if (windowsKind(probe)) throw err(windowsReason(analyzeExe(probe)), 'WINDOWS_EXE');
 }
 
 /** Returns one File the player can store and run. Throws an Error with a readable message. */
@@ -51,9 +52,9 @@ export async function prepareDroppedFiles(files) {
   if (!runnable.length && !images.length) throw err('No DOS program (.exe, .com, .bat) or disk image (.iso, .img) is in your selection.');
 
   // Check each program; refuse only if every program is a Windows one.
-  let windows = 0;
-  for (const f of runnable) { try { await headerCheck(f); } catch (e) { if (e.code === 'WINDOWS_EXE') windows++; else throw e; } }
-  if (runnable.length && windows === runnable.length && !images.length) throw err(WINDOWS_MESSAGE, 'WINDOWS_EXE');
+  let windows = 0, why = WINDOWS_MESSAGE;
+  for (const f of runnable) { try { await headerCheck(f); } catch (e) { if (e.code === 'WINDOWS_EXE') { windows++; why = e.message; } else throw e; } }
+  if (runnable.length && windows === runnable.length && !images.length) throw err(why, 'WINDOWS_EXE');
 
   const out = {}; const used = new Set();
   for (const f of list) {
