@@ -1,12 +1,13 @@
 // Homepage: full-width hero, category tiles, and CrazyGames-style rails.
 import { loadAllGames, pickFeatured } from '/js/arcade.js';
 import { mountHero, gameCard } from '/js/cards.js';
-import { mountHeader, mountFooter, rail, skeletonRails } from '/js/shell.js';
+import { mountHeader, mountFooter, mountSidebar, rail, skeletonRails } from '/js/shell.js';
 import { favList } from '/js/favs.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (v != null && v !== false) n.setAttribute(k, v); } n.append(...kids); return n; };
 const pretty = (s) => String(s).replace(/-/g, ' ');
-mountHeader('home'); mountFooter();
+const hueOf = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+mountHeader('home'); mountSidebar('home'); mountFooter();
 
 const heroEl = document.getElementById('kz-hero');
 pickFeatured(5).then((l) => mountHero(heroEl, l)).catch(() => { heroEl.hidden = true; });
@@ -23,7 +24,7 @@ pickFeatured(5).then((l) => mountHero(heroEl, l)).catch(() => { heroEl.hidden = 
   const common = [...tally].filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]).map(([x]) => x);
   const top = [...PREFERRED.filter((x) => tally.get(x) >= 4), ...common.filter((x) => !PREFERRED.includes(x) && !['mobile', 'girls', 'boys', 'popular', '3d', 'funny', 'color'].includes(x))].slice(0, 16);
   const cats = el('nav', { class: 'kz-cats', 'aria-label': 'Categories' });
-  for (const x of top) cats.append(el('a', { href: '/games/?genre=' + encodeURIComponent(x), text: pretty(x) }));
+  for (const x of top) cats.append(el('a', { href: '/games/?genre=' + encodeURIComponent(x), class: 'kz-cat', style: '--h:' + hueOf(x) }, el('b', { text: pretty(x) }), el('small', { text: tally.get(x) + ' games' })));
   skel.remove(); root.append(cats);
   const favHost = el('div'); root.append(favHost);
   const drawFavs = () => { const l = favList().map((id) => all.find((g) => g.id === id)).filter(Boolean); favHost.replaceChildren(); if (l.length) favHost.append(rail('My favorites', l.map(gameCard))); };

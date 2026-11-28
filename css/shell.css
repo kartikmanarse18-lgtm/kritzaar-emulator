@@ -101,3 +101,54 @@ body.kz-site{margin:0;background:var(--kz-bg);color:var(--kz-text,#f1f0fa);font-
 .kz-fav.on .kz-i{fill:currentColor}
 .kz-pc-play,.kz-slide-play,.kz-btn{display:inline-flex;align-items:center;gap:6px}
 .kz-sec-h a{display:inline-flex;align-items:center;gap:4px}
+
+/* ================= UI v2 (launcher-style layout, richer cards and hero) ================= */
+/* Desktop sidebar. Phones keep the bottom bar. */
+.kz-side{display:none}
+@media (min-width:1100px){
+  body.kz-has-side{--kz-side-w:248px}
+  .kz-side{display:block;position:fixed;left:0;bottom:0;width:var(--kz-side-w);box-sizing:border-box;overflow-y:auto;padding:14px 12px 28px;background:linear-gradient(180deg,#0e1024,#0a0b19);border-right:1px solid var(--kz-line);scrollbar-width:thin;z-index:40}
+  body.kz-has-side .kz-wrap,body.kz-has-side .kz-cat-page{margin:0 auto 0 var(--kz-side-w);max-width:1640px}
+  body.kz-has-side .kz-ft{margin-left:var(--kz-side-w)}
+}
+.kz-side-h{margin:18px 10px 6px;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#8d8bb0;font-weight:800}
+.kz-side-g:first-child .kz-side-h{margin-top:2px}
+.kz-side-a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:#cfcdea;text-decoration:none;font-weight:600;font-size:.92rem;text-transform:capitalize}
+.kz-side-a:hover{background:var(--kz-surface-2);color:#fff}
+.kz-side-a small{margin-left:auto;font-size:.72rem;color:#8d8bb0;font-weight:700}
+.kz-side-a[aria-current="page"]{background:linear-gradient(90deg,rgba(124,92,255,.34),rgba(124,92,255,.06));color:#fff;box-shadow:inset 3px 0 0 var(--kz-accent)}
+.kz-side-a:focus-visible{outline:2px solid var(--kz-accent-text,#a994ff);outline-offset:1px}
+.kz-side-dot{width:10px;height:10px;border-radius:50%;margin:0 4px;background:hsl(var(--h),75%,60%);box-shadow:0 0 10px hsla(var(--h),80%,60%,.6);flex:none}
+
+/* Cards: lift and glow on hover, room in rails so the glow is not clipped */
+.kz-rail{padding:12px 8px 20px}
+.kz-pc{transition:transform .18s ease,box-shadow .18s ease}
+@media (hover:hover){.kz-pc:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 0 2px rgba(169,148,255,.85),0 0 28px rgba(124,92,255,.35)}}
+@media (prefers-reduced-motion:reduce){.kz-pc{transition:none}.kz-pc:hover{transform:none}}
+.kz-pc-badge{backdrop-filter:blur(6px)}
+
+/* Category tiles */
+.kz-cats a.kz-cat{flex-direction:column;align-items:flex-start;gap:2px;min-width:142px;padding:14px 16px;border:1px solid hsla(var(--h),70%,60%,.35);background:linear-gradient(135deg,hsla(var(--h),65%,42%,.42),var(--kz-surface) 78%);transition:transform .15s,border-color .15s}
+.kz-cat b{font-size:.98rem;text-transform:capitalize}
+.kz-cat small{color:#c4c2e0;font-size:.74rem;font-weight:600}
+.kz-cats a.kz-cat:hover{transform:translateY(-2px);border-color:hsla(var(--h),80%,70%,.8);background:linear-gradient(135deg,hsla(var(--h),65%,48%,.6),var(--kz-surface) 82%)}
+
+/* Hero: bigger type, glowing Play button, "up next" thumbnails on wide screens */
+.kz-slide-cap h2{letter-spacing:-.02em;text-shadow:0 2px 24px rgba(0,0,0,.65)}
+.kz-slide-play{box-shadow:0 8px 28px rgba(124,92,255,.5)}
+.kz-hero-thumbs{display:none}
+@media (min-width:900px){
+  .kz-hero-thumbs{display:flex;position:absolute;right:18px;bottom:18px;gap:10px;z-index:6}
+  .kz-hero:has(.kz-hero-thumbs) .kz-hero-dots{display:none}
+}
+.kz-hero-thumb{display:flex;align-items:center;gap:8px;max-width:190px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(8,9,21,.66);backdrop-filter:blur(8px);color:#e9e8fb;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;opacity:.78;transition:opacity .15s,border-color .15s}
+.kz-hero-thumb img{width:56px;height:35px;border-radius:7px;object-fit:cover;flex:none;background:#2a2c4a}
+.kz-hero-thumb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kz-hero-thumb:hover{opacity:1}
+.kz-hero-thumb.on{opacity:1;border-color:var(--kz-accent-text,#a994ff);box-shadow:0 0 0 1px var(--kz-accent-text,#a994ff)}
+.kz-hero-thumb:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+/* Browse: the filter bar must sit under the sticky header (it used to hide behind it) */
+body.kz-site .kz-ax-bar{top:var(--kz-hd-h,62px)}
+.kz-ax-sort{min-height:48px;border-radius:99px;border:1px solid var(--kz-line);background:var(--kz-surface);color:#fff;padding:0 14px;font:inherit;cursor:pointer}
+.kz-ax-sort:focus-visible{outline:3px solid var(--kz-accent-text,#a994ff);outline-offset:2px}

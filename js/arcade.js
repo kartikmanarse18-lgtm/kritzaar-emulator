@@ -14,7 +14,10 @@ const pretty = (s) => String(s).replace(/-/g, ' ');
 const json = (url, fallback) => fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : fallback)).catch(() => fallback);
 
 /** Every game on the site as card data, tagged with `kind`: original | web | classic | arcade. */
-export async function loadAllGames() {
+let _all = null;
+/** Parsed once per page: home, hero, search and sidebar all share one result. */
+export function loadAllGames() { return _all || (_all = loadAllGamesFresh().catch((e) => { _all = null; throw e; })); }
+async function loadAllGamesFresh() {
   const [originals, web, classic, arcade] = await Promise.all([
     loadOriginals().catch(() => []),
     loadWebGames().catch(() => []),
@@ -48,16 +51,18 @@ export async function mountArcadeHub(container, { pageSize = 24 } = {}) {
   if (!all.length) { container.replaceChildren(el('p', { class: 'kz-ax-status', text: 'The game list could not be loaded. Check your connection and try again.' })); return; }
 
   const _p = new URLSearchParams(location.search);
-  const state = { kind: ['original','web','classic'].includes(_p.get('kind')) ? _p.get('kind') : 'all', genre: _p.get('genre') || '', q: new URLSearchParams(location.search).get('q') || '', shown: 0, list: [] };
+  const state = { kind: ['original','web','classic'].includes(_p.get('kind')) ? _p.get('kind') : 'all', genre: _p.get('genre') || '', q: new URLSearchParams(location.search).get('q') || '', shown: 0, list: [], sort: 'rec' };
   const input = el('input', { type: 'search', class: 'kz-ax-search', placeholder: 'Search ' + all.length + ' games', autocomplete: 'off', 'aria-label': 'Search games', value: state.q });
   const count = el('p', { class: 'kz-ax-count', role: 'status', 'aria-live': 'polite' });
+  const sort = el('select', { class: 'kz-ax-sort', 'aria-label': 'Sort games' }, ...[['rec', 'Recommended'], ['az', 'A to Z'], ['za', 'Z to A']].map(([v, t]) => el('option', { value: v, text: t })));
+  sort.addEventListener('change', () => { state.sort = sort.value; filter(); draw(true); });
   const kindRow = el('div', { class: 'kz-ax-chips', role: 'group', 'aria-label': 'Game type' });
   const genreRow = el('div', { class: 'kz-ax-chips kz-ax-genres', role: 'group', 'aria-label': 'Genre' });
   const grid = el('ul', { class: 'kz-pc-grid kz-ax-grid' });
   const more = el('button', { type: 'button', class: 'kz-btn kz-ax-more', text: 'Show more games' });
   const sentinel = el('div', { class: 'kz-ax-sentinel', 'aria-hidden': 'true' });
   const empty = el('p', { class: 'kz-ax-status', hidden: '', text: 'No games match. Try fewer words or another genre.' });
-  container.replaceChildren(el('div', { class: 'kz-ax-bar' }, input, count), kindRow, genreRow, grid, empty, el('div', { class: 'kz-ax-foot' }, more), sentinel);
+  container.replaceChildren(el('div', { class: 'kz-ax-bar' }, input, sort, count), kindRow, genreRow, grid, empty, el('div', { class: 'kz-ax-foot' }, more), sentinel);
 
   const kindCount = (k) => (k === 'all' ? all.length : all.filter((g) => g.kind === k).length);
   for (const [k, label] of KINDS) {
@@ -93,7 +98,7 @@ export async function mountArcadeHub(container, { pageSize = 24 } = {}) {
     const w = words();
     state.list = all
       .filter((g) => (state.kind === 'all' || g.kind === state.kind) && (!state.genre || g.genres.includes(state.genre)) && (!w.length || matches(g, w)))
-      .sort((a, b) => (w.length ? (b.title.toLowerCase().startsWith(w[0]) ? 1 : 0) - (a.title.toLowerCase().startsWith(w[0]) ? 1 : 0) : 0) || rank(a) - rank(b));
+      .sort((a, b) => (w.length ? (b.title.toLowerCase().startsWith(w[0]) ? 1 : 0) - (a.title.toLowerCase().startsWith(w[0]) ? 1 : 0) : 0) || (state.sort === 'az' ? a.title.localeCompare(b.title) : state.sort === 'za' ? b.title.localeCompare(a.title) : 0) || rank(a) - rank(b));
   }
   function draw(reset) {
     if (reset) { grid.replaceChildren(); state.shown = 0; }

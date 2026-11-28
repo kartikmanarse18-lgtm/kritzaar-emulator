@@ -147,6 +147,7 @@ export function mountHero(container, games) {
   if (!games.length) { container.hidden = true; return; }
   const hero = el('div', { class: 'kz-hero', role: 'region', 'aria-roledescription': 'carousel', 'aria-label': 'Featured games' });
   const dots = el('div', { class: 'kz-hero-dots' });
+  const thumbs = el('div', { class: 'kz-hero-thumbs', role: 'group', 'aria-label': 'Choose a featured game' });
   let i = 0, timer = 0, paused = false, held = false;
   const slides = games.map((g, k) => {
     const s = el('div', { class: 'kz-slide', role: 'group', 'aria-roledescription': 'slide', 'aria-label': `${k + 1} of ${games.length}: ${g.title}` },
@@ -168,6 +169,10 @@ export function mountHero(container, games) {
     if (im && g.banner) im.addEventListener('error', () => { if (im.getAttribute('src') !== g.cover) im.src = g.cover; });
     s.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') ctl.start(); });
     dots.append(el('button', { type: 'button', class: 'kz-hero-dot', 'aria-label': 'Show ' + g.title, onclick: null }));
+    const tsrc = g.assets ? asset(g.id, 'cover.webp') : g.cover;
+    const timg = el('img', { src: tsrc || '', alt: '', width: '72', height: '45', loading: 'lazy' });
+    timg.addEventListener('error', () => timg.remove());
+    thumbs.append(el('button', { type: 'button', class: 'kz-hero-thumb', 'aria-label': 'Show ' + g.title }, timg, el('span', { text: g.title })));
     hero.append(s);
     return s;
   });
@@ -178,11 +183,13 @@ export function mountHero(container, games) {
       s.classList.toggle('on', on);
       if (on) s.removeAttribute('inert'); else s.setAttribute('inert', '');
       dots.children[j].classList.toggle('on', on);
+      thumbs.children[j].classList.toggle('on', on);
       dots.children[j].setAttribute('aria-current', on ? 'true' : 'false');
       if (on) s.__ctl.start(); else s.__ctl.stop();
     });
   };
   [...dots.children].forEach((d, k) => d.addEventListener('click', () => show(k)));
+  [...thumbs.children].forEach((d, k) => d.addEventListener('click', () => show(k)));
   const nav = (cls, label, ch, d) => { const b = el('button', { type: 'button', class: 'kz-hero-nav ' + cls, 'aria-label': label }, icon(d < 0 ? 'chevron-left' : 'chevron-right', 22)); b.addEventListener('click', () => show(i + d)); return b; };
   if (slides.length > 1) hero.append(nav('l', 'Previous game', '‹', -1), nav('r', 'Next game', '›', 1));
   const pauseBtn = el('button', { type: 'button', class: 'kz-hero-pause', 'aria-label': 'Pause slideshow', 'aria-pressed': 'false' }, icon('pause', 14));
@@ -192,6 +199,7 @@ export function mountHero(container, games) {
   hero.addEventListener('pointerdown', (e) => { sx = e.pointerType === 'touch' ? e.clientX : null; });
   hero.addEventListener('pointerup', (e) => { if (sx != null && Math.abs(e.clientX - sx) > 50) show(i + (e.clientX < sx ? 1 : -1)); sx = null; });
   hero.append(dots);
+  if (slides.length > 1) hero.append(thumbs);
   container.append(hero);
   container.hidden = false;
   show(0);

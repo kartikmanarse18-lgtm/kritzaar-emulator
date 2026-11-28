@@ -53,8 +53,8 @@
 <script type="module">
 import { mountCatalogSearch } from '/js/search-ui.js';
 import { mountArcadeHub } from '/js/arcade.js';
-import { mountHeader, mountFooter } from '/js/shell.js';
-mountHeader('games'); mountFooter();
+import { mountHeader, mountFooter, mountSidebar } from '/js/shell.js';
+mountHeader('games'); mountSidebar('games'); mountFooter();
 mountArcadeHub(document.getElementById('kz-arcade'));
 mountCatalogSearch(document.getElementById('kz-catalog'), {});
 </script>
