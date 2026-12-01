@@ -2,12 +2,14 @@
 import { loadAllGames, pickFeatured } from '/js/arcade.js';
 import { mountHero, gameCard } from '/js/cards.js';
 import { mountHeader, mountFooter, mountSidebar, rail, skeletonRails } from '/js/shell.js';
+import { mountRealLife } from '/js/reallife.js';
 import { favList } from '/js/favs.js';
 import { mountDiscover } from '/js/discover.js';
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (v != null && v !== false) n.setAttribute(k, v); } n.append(...kids); return n; };
 const pretty = (s) => String(s).replace(/-/g, ' ');
 const hueOf = (s) => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+mountRealLife(document.getElementById('kz-reallife'));
 mountHeader('home'); mountSidebar('home'); mountFooter();
 
 const heroEl = document.getElementById('kz-hero');
@@ -38,6 +40,8 @@ pickFeatured(5).then((l) => mountHero(heroEl, l)).catch(() => { heroEl.hidden = 
   const classic = all.filter((g) => g.kind === 'classic');
   if (web.length) root.append(rail('Trending now', cards(web.slice(0, 14)), '/games/?kind=web'));
   if (originals.length) root.append(rail('KritZaar Originals', cards(originals), '/games/?kind=original'));
+  const own = all.filter((g) => g.kind === 'arcade');
+  if (own.length) root.append(rail('KritZaar games', cards(own), '/games/?kind=arcade'));
   if (classic.length) root.append(rail('Classic PC games', cards(classic), '/games/?kind=classic'));
   const shown = new Set(web.slice(0, 14).map((g) => g.id)); // genre rails skip games already on screen
   for (const x of top.slice(0, 5)) {

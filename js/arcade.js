@@ -10,6 +10,8 @@ const el = (tag, props = {}, ...kids) => {
   for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v; else if (v != null && v !== false) n.setAttribute(k, v); }
   n.append(...kids); return n;
 };
+// Same-site paths, or KritZaar's own games host.
+const allowed = (u) => typeof u === 'string' && ((u.startsWith('/') && !u.startsWith('//')) || u.startsWith('https://games.kritzaar.online/'));
 const pretty = (s) => String(s).replace(/-/g, ' ');
 const json = (url, fallback) => fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : fallback)).catch(() => fallback);
 
@@ -31,14 +33,15 @@ async function loadAllGamesFresh() {
   for (const g of classic) out.push({ id: g.id, title: g.title, tagline: g.description, genres: g.genres || [], cover: g.cover, assets: false, preview: false,
     href: '/games/' + encodeURIComponent(g.id) + '.html', badge: 'Classic PC', kind: 'classic', text: g.description || '' });
   for (const g of (arcade.games || [])) {
-    if (!g || typeof g.url !== 'string' || !g.url.startsWith('/') || g.url.startsWith('//')) continue;
-    out.push({ id: String(g.id || g.title), title: String(g.title || g.id), tagline: String(g.tagline || ''), genres: [], href: g.url,
-      cover: g.thumb && g.thumb.startsWith('/') && !g.thumb.startsWith('//') ? g.thumb : '', assets: !!g.assets, preview: !!g.preview, badge: 'Arcade', kind: 'arcade', text: '' });
+    if (!g || !allowed(g.url)) continue;
+    out.push({ id: String(g.id || g.title), title: String(g.title || g.id), tagline: String(g.tagline || ''), genres: Array.isArray(g.genres) ? g.genres : [], href: g.url,
+      cover: typeof g.thumb === 'string' && (g.thumb.startsWith('https://') || allowed(g.thumb)) ? g.thumb : '', assets: !!g.assets, preview: !!g.preview,
+      badge: g.realLife ? 'Real life' : 'KritZaar', kind: 'arcade', realLife: !!g.realLife, text: String(g.tagline || '') });
   }
   return out;
 }
 
-const KINDS = [['all', 'All games'], ['original', 'Originals'], ['web', 'Web games'], ['classic', 'Classic PC']];
+const KINDS = [['all', 'All games'], ['arcade', 'KritZaar games'], ['original', 'Originals'], ['web', 'Web games'], ['classic', 'Classic PC']];
 
 /**
  * Mounts search, filter chips, a grid and a "Show more" button into `container`.
@@ -51,7 +54,7 @@ export async function mountArcadeHub(container, { pageSize = 24 } = {}) {
   if (!all.length) { container.replaceChildren(el('p', { class: 'kz-ax-status', text: 'The game list could not be loaded. Check your connection and try again.' })); return; }
 
   const _p = new URLSearchParams(location.search);
-  const state = { kind: ['original','web','classic'].includes(_p.get('kind')) ? _p.get('kind') : 'all', genre: _p.get('genre') || '', q: new URLSearchParams(location.search).get('q') || '', shown: 0, list: [], sort: 'rec' };
+  const state = { kind: ['arcade','original','web','classic'].includes(_p.get('kind')) ? _p.get('kind') : 'all', genre: _p.get('genre') || '', q: new URLSearchParams(location.search).get('q') || '', shown: 0, list: [], sort: 'rec' };
   const input = el('input', { type: 'search', class: 'kz-ax-search', placeholder: 'Search ' + all.length + ' games', autocomplete: 'off', 'aria-label': 'Search games', value: state.q });
   const count = el('p', { class: 'kz-ax-count', role: 'status', 'aria-live': 'polite' });
   const sort = el('select', { class: 'kz-ax-sort', 'aria-label': 'Sort games' }, ...[['rec', 'Recommended'], ['az', 'A to Z'], ['za', 'Z to A']].map(([v, t]) => el('option', { value: v, text: t })));
@@ -92,7 +95,7 @@ export async function mountArcadeHub(container, { pageSize = 24 } = {}) {
     return w.every((x) => hay.includes(x));
   };
   // Originals first (they work with one click), then everything else in a stable mix so genres are not clumped.
-  const rank = (g) => (g.kind === 'original' ? 0 : g.kind === 'web' ? 1 : 2);
+  const rank = (g) => (g.kind === 'original' ? 0 : g.kind === 'arcade' ? 1 : g.kind === 'web' ? 2 : 3);
 
   function filter() {
     const w = words();

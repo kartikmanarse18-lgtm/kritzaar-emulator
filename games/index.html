@@ -32,6 +32,7 @@
     <h1>All games</h1>
   <p class="kz-cat-lead">Play KritZaar's own games with one click, or bring a game you legally own. KritZaar detects the type (DOS, NES, Game Boy, Flash) for you and keeps your saves on this device.</p>
   <main>
+    <div id="kz-reallife"></div>
     <section aria-labelledby="h-orig">
       <h2 id="h-orig">Everything on KritZaar</h2>
       <p class="kz-hub-lead">KritZaar Originals, web games and classic PC games. Originals and web games start with one tap.</p>
@@ -53,8 +54,10 @@
 <script type="module">
 import { mountCatalogSearch } from '/js/search-ui.js';
 import { mountArcadeHub } from '/js/arcade.js';
+import { mountRealLife } from '/js/reallife.js';
 import { mountHeader, mountFooter, mountSidebar } from '/js/shell.js';
 mountHeader('games'); mountSidebar('games'); mountFooter();
+mountRealLife(document.getElementById('kz-reallife'));
 mountArcadeHub(document.getElementById('kz-arcade'));
 mountCatalogSearch(document.getElementById('kz-catalog'), {});
 </script>

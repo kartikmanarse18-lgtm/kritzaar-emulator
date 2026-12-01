@@ -1,1 +1,61 @@
-{ "_note": "Arcade bridge. List your Arcade games here (same-site paths only) and they appear on /games/ and the home page. Empty list hides the section.", "games": [] }
+{
+  "_note": "KritZaar games. url: same-site path or https://games.kritzaar.online/... Set realLife true to feature a game in the Real-life games section.",
+  "games": [
+    {
+      "id": "kzg-treasure-hunt",
+      "title": "Treasure Hunt: Phantom Post",
+      "url": "https://games.kritzaar.online/games/Treasure-hunt/",
+      "tagline": "A real-world GPS hunt. Host a room and send your friends after the clues.",
+      "genres": [
+        "adventure",
+        "multiplayer"
+      ],
+      "thumb": "/games/covers/kzg-treasure-hunt.svg",
+      "realLife": true
+    },
+    {
+      "id": "kzg-oxo",
+      "title": "OXO: Neon Protocol",
+      "url": "https://games.kritzaar.online/games/1.oxo",
+      "tagline": "Tic tac toe against the computer or a friend.",
+      "genres": [
+        "puzzle",
+        "strategy",
+        "2-player"
+      ],
+      "thumb": "/games/covers/kzg-oxo.svg"
+    },
+    {
+      "id": "kzg-hangman",
+      "title": "Cosmic Hangman",
+      "url": "https://games.kritzaar.online/games/3.hangman",
+      "tagline": "Guess the word, solo or with up to 5 players.",
+      "genres": [
+        "puzzle",
+        "multiplayer"
+      ],
+      "thumb": "/games/covers/kzg-hangman.svg"
+    },
+    {
+      "id": "kzg-blitz",
+      "title": "Blitz Combat",
+      "url": "https://games.kritzaar.online/games/2.BLITZS%20COMAT.HTML",
+      "tagline": "Timed word scramble, solo or with friends.",
+      "genres": [
+        "puzzle",
+        "multiplayer"
+      ],
+      "thumb": "/games/covers/kzg-blitz.svg"
+    },
+    {
+      "id": "kzg-facevibe",
+      "title": "FaceVibe Pro",
+      "url": "https://games.kritzaar.online/games/face/",
+      "tagline": "A playful 5-angle face scan that stays on your device.",
+      "genres": [
+        "casual"
+      ],
+      "thumb": "/games/covers/kzg-facevibe.svg"
+    }
+  ]
+}

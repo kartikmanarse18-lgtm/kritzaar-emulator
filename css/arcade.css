@@ -23,3 +23,15 @@
   .kz-ax-grid .kz-pc-info{padding:18px 9px 8px}
   .kz-ax-more{width:100%}
 }
+
+/* Highlighted real-life games (js/reallife.js): one slim banner */
+.kz-rl{display:grid;gap:10px;margin:0 0 14px}
+.kz-rl-item{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;border-radius:16px;text-decoration:none;color:var(--kz-text,#f1f0fa);border:1px solid transparent;background:linear-gradient(var(--kz-surface,#191a2e),var(--kz-surface,#191a2e)) padding-box,linear-gradient(110deg,#ffb020,#ff6a3d 45%,#7c5cff) border-box}
+.kz-rl-item:focus-visible{outline:3px solid var(--kz-accent-text,#a994ff);outline-offset:2px}
+.kz-rl-art{width:112px;aspect-ratio:16/10;object-fit:cover;border-radius:10px;flex:none}
+.kz-rl-body{display:grid;flex:1;min-width:0;line-height:1.35}
+.kz-rl-kicker{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffb020}
+.kz-rl-title{font-size:1.05rem;color:var(--kz-text,#f1f0fa)}
+.kz-rl-text{font-size:.86rem;color:var(--kz-muted,#a5a3c2)}
+.kz-rl-play{flex:none}
+@media (max-width:560px){.kz-rl-art{width:68px;aspect-ratio:1}.kz-rl-text{display:none}.kz-rl-title{font-size:.95rem}}

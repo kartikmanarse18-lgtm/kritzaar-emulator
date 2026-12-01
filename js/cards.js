@@ -103,6 +103,7 @@ export function gameCard(g) {
   const hover = el('div', { class: 'kz-pc-hover' }, el('span', { class: 'kz-pc-tag', text: g.tagline || '' }), el('span', { class: 'kz-pc-play' }, icon('play', 14), ' Play'));
   info.append(hover);
   const a = el('a', { class: 'kz-pc', href: g.href, 'aria-label': 'Play ' + g.title }, art(g, 'cover.webp', g.cover), info);
+  if (/^https:\/\//.test(g.href)) { a.target = '_blank'; a.rel = 'noopener'; } // games on their own address open in a new tab
   if (g.badge) a.append(el('i', { class: 'kz-pc-badge', text: g.badge }));
   if (g.extra) { g.extra.classList.add('kz-pc-extra'); a.append(g.extra); } // compatibility badge stays visible
   const heart = el('span', { class: 'kz-fav', role: 'button', tabindex: '0', 'aria-label': 'Add ' + g.title + ' to favorites' }, icon('heart', 18));
